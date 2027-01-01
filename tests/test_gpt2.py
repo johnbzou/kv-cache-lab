@@ -1,10 +1,10 @@
-"""Checks core.model.GPT. Uses random weights, no download."""
+"""Checks core.gpt2.model.GPT. Uses random weights, no download."""
 
 import pytest
 import torch
 from transformers import GPT2Config, GPT2LMHeadModel
 
-from core.model import GPT, GPTConfig
+from core.gpt2.model import GPT, GPTConfig
 
 CONFIG = GPTConfig(context_size=32, vocab_size=100, n_layer=3, n_head=4, n_embd=32)
 
