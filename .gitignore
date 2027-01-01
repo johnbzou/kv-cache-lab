@@ -1,0 +1,9 @@
+# personal - organize this better later
+CLAUDE.md
+PROGRESS.md
+README_BRIEF.md
+.claude/
+
+.venv/
+__pycache__/
+.pytest_cache/
