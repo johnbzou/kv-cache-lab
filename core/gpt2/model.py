@@ -1,9 +1,9 @@
-"""GPT-2, written by hand. No KV cache yet: that is the point of 01-why.
+"""GPT-2, written by hand. Works without a cache, or with the one in core/cache.py.
 
 Shape suffixes:
     B: batch size
     L: tokens being processed on this pass
-    M: tokens they can look at (equals L until there is a cache)
+    M: tokens they can look at: saved ones + L (equals L without a cache)
     D: model dimension, n_embd
     V: vocabulary size
     F: MLP hidden size, 4 * D
@@ -42,7 +42,7 @@ class CausalSelfAttention(nn.Module):
         # mix the joined heads: B x L x (H*A) -> B x L x D
         self.proj = nn.Linear(in_features=self.n_head * self.per_head, out_features=config.n_embd)
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def forward(self, x: torch.Tensor, cache=None, layer=None) -> torch.Tensor:
         B, L, D = x.shape
         # q: what a token looks for, k: what it is matched on, v: what it passes on
         # B x L x 3D -> three of B x L x D
@@ -57,10 +57,16 @@ class CausalSelfAttention(nn.Module):
         q_BHLA = q_BLHA.transpose(1, 2)
         k_BHMA = k_BLHA.transpose(1, 2)
         v_BHMA = v_BLHA.transpose(1, 2)
-
+        
+        if cache: 
+            # get the prior k and v, with the current k and v we are processing added at the end
+            k_BHMA, v_BHMA = cache.update(layer, k_BHMA, v_BHMA)
+        
         # causal mask, L x M: 1 = can look, 0 = blocked
         # rows: tokens being processed, columns: tokens being looked at
-        mask_LM = torch.tril(torch.ones(L, L, device=x.device))
+        _, _, M, _ = k_BHMA.shape
+        # M is all, L is new and the mask should start at old (M - L)
+        mask_LM = torch.tril(torch.ones(L, M, device=x.device), diagonal=M-L)
 
         # match every q with every k, scaled so softmax stays spread out
         # B x H x L x A @ B x H x A x M -> B x H x L x M
@@ -115,10 +121,10 @@ class Block(nn.Module):
         self.ln2 = nn.LayerNorm(config.n_embd)
         self.mlp = MLP(config)
 
-    def forward(self, x):
+    def forward(self, x, cache=None, layer=None):
         # norm a copy, run attention, add the result to x: shape stays B x L x D
         norm_BLD = self.ln1(x)
-        attn_out_BLD = self.attn(norm_BLD)
+        attn_out_BLD = self.attn(norm_BLD, cache, layer)
         x = x + attn_out_BLD
 
         # same again with the MLP, starting from the updated x
@@ -151,19 +157,23 @@ class GPT(nn.Module):
         # bias=False: no added constant, same as GPT-2
         self.proj_head = nn.Linear(D, V, bias=False)
 
-    def forward(self, x):
+        self.config = config # for KVCache
+
+    def forward(self, x, cache=None):
         B, L = x.shape
         # x is token ids, look up a vector for each: B x L -> B x L x D
         tok_BLD = self.tok_emb(x)
         # positions 0 to L-1: L -> L x D
-        pos_LD = self.pos_emb(torch.arange(L, device=x.device))
+        # with cache: the position embedding starts from whats in the cache now
+        start = cache.keys[0].shape[2] if cache else 0
+        pos_LD = self.pos_emb(torch.arange(start, start + L, device=x.device))
 
         # what the token is + where it is (positions broadcast over B)
         x_BLD = tok_BLD + pos_LD
 
         # run the blocks in order: shape stays B x L x D
-        for layer in self.blocks:
-            x_BLD = layer(x_BLD)
+        for layer, block in enumerate(self.blocks):
+            x_BLD = block(x_BLD, cache, layer)
 
         # final norm, then score the vocab: B x L x D -> B x L x V
         x_BLD = self.ln_final(x_BLD)

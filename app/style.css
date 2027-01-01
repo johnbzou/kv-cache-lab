@@ -1,5 +1,5 @@
-:root{--bg:#fff;--fg:#000;--dim:#666}
-@media (prefers-color-scheme:dark){:root{--bg:#000;--fg:#fff;--dim:#999} img{filter:none!important;border-color:var(--fg)!important}}
+:root{--bg:#fff;--fg:#000;--dim:#666;--without:#4a9fe0;--with:#f0903a}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--fg:#fff;--dim:#999;--without:#8ecbff;--with:#ffb870} img{filter:none!important;border-color:var(--fg)!important}}
 *{box-sizing:border-box}
 html{scrollbar-gutter:stable}
 body{margin:0;background:var(--bg);color:var(--fg);font:12px/1.35 ui-monospace,Menlo,monospace}
@@ -13,8 +13,16 @@ h2{font-size:12px;font-weight:400;margin:0 0 12px;display:flex;justify-content:s
 h3{font-size:12px;margin:16px 0 6px} p{margin:8px 0 12px}
 
 header{display:flex;gap:16px;align-items:center;padding:24px 32px;font-size:14px}
-header form{display:flex;flex:0 1 480px} header .type{flex:1;min-width:0} header button{border-left:0}
-nav{display:flex;gap:6px;margin-left:auto}
+header form{display:flex;flex:0 1 600px} header .type{flex:1;min-width:0} header button{border-left:0}
+/* select prompt: a black screen over the page */
+#pick{--bg:#000;--fg:#fff;--dim:#999;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:24px 32px 64px;background:var(--bg);color:var(--fg);overflow:auto}
+#pick .top{display:flex;justify-content:space-between;align-items:center;font-size:14px} #pick h2{margin:40px 0 16px}
+.options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.options button{display:grid;gap:8px;align-content:start;padding:16px;text-align:left} .options b{font-size:14px} .options small{opacity:.8}
+.lengths{display:grid;gap:4px;align-content:start;min-height:52px;padding:6px 0} .lengths i{height:7px;background:var(--fg)} .options button:hover i{background:var(--bg)}
+.requests{display:flex;gap:6px;align-items:center;padding:0 32px 24px} .requests span{margin-right:10px} .requests .on{background:var(--fg);color:var(--bg)}
+.table{display:grid;grid-template-columns:repeat(4,auto);gap:3px 12px;margin:0 0 14px;text-align:right}
+nav{display:flex;gap:6px;margin-left:auto} nav+nav{margin-left:0} nav label{white-space:nowrap}
 nav label{min-width:32px;padding:6px 10px;text-align:center;border:1px solid var(--fg)}
 main{display:grid;grid-template-columns:340px minmax(446px,1fr) 380px;gap:44px;padding:0 32px 64px;align-items:start}
 .layers{display:grid;grid-template-columns:minmax(0,1fr)}
@@ -42,7 +50,7 @@ label.part:hover{outline:1px solid var(--fg)}
 .code{display:flex;justify-content:space-between;gap:12px;font-size:11px;padding:2px 0;text-align:left}
 .code span{overflow-wrap:anywhere} .code small{white-space:nowrap}
 .tensor{display:inline-flex;flex-direction:column;gap:3px;margin:6px 0}
-.sheet{display:block;position:relative;border:1px solid var(--fg);background:repeating-linear-gradient(var(--bg) 0 8px,var(--dim) 8px 9px)}
+.sheet{display:block;position:relative;border:1px solid var(--fg);background:repeating-linear-gradient(var(--bg) 0 calc(var(--r) - 1px),var(--dim) calc(var(--r) - 1px) var(--r))}
 .sheet i{position:absolute;top:0;bottom:0;border-left:1px solid var(--fg)}
 .side{display:flex;justify-content:center;gap:20px;align-items:center}
 /* the path around a step, added back at the + */
@@ -55,6 +63,12 @@ img{display:block;width:56px;height:56px;image-rendering:pixelated;border:1px so
 .lookup{display:block;width:100%;max-width:440px;margin:auto;font-size:11px} .lookup rect{fill:none;stroke:var(--fg)} .lookup path{fill:none;stroke:var(--fg)} .lookup text{fill:var(--fg)}
 .cut{display:flex;justify-content:center;flex-wrap:wrap;gap:8px} .cut span{border:1px solid var(--fg);padding:6px 8px;text-align:center} .cut small{display:block}
 .pick{background:var(--fg);color:var(--bg);padding:0 4px}
+
+/* with a cache: one row per token, a key and a value without and with a cache */
+.rows{display:grid;grid-template-columns:52px repeat(2,minmax(0,1fr)) 24px repeat(2,minmax(0,1fr));gap:3px 5px;margin:22px 0 18px;line-height:16px}
+.rows .two{grid-column:span 2} .rows b.two{border-bottom:1px solid var(--dim)}
+.rows .word{text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rows i{border:1px solid var(--fg)}
 
 /* right: speed and memory */
 h1{font-size:14px;margin:0;padding:5px 10px;background:var(--fg);color:var(--bg)}
@@ -72,6 +86,6 @@ h1{font-size:14px;margin:0;padding:5px 10px;background:var(--fg);color:var(--bg)
 .mark{display:block;height:3px;background:var(--fg);margin:4px 8px 0}
 .key{display:flex;gap:16px;margin-top:10px;font-size:10.5px} .key i{display:inline-block;width:10px;margin-right:5px;vertical-align:-1px}
 .big{display:flex;justify-content:space-between;margin-bottom:12px} .big b{display:block;font-size:22px;line-height:1.1}
-.line{display:block;width:100%} polyline{fill:none;stroke:var(--fg);stroke-width:2;stroke-linejoin:round} .axis{stroke:var(--dim)}
+.line{display:block;width:100%} polyline{fill:none;stroke:var(--fg);stroke-width:2;stroke-linejoin:round} .without{stroke:var(--without)} .with{stroke:var(--with)} .behind{stroke-width:1;stroke-dasharray:4 3} .axis{stroke:var(--dim)}
 .hits rect{fill:transparent} .hits rect:hover{fill:var(--fg)}
 .ends{display:flex;justify-content:space-between;font-size:10.5px;opacity:.65} .ends span:last-child:not(:first-child){text-align:right}

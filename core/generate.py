@@ -1,18 +1,23 @@
 import torch
+from core.cache import KVCache
 
 @torch.no_grad()
-def generate(model, ids_BL, n_new):
+def generate(model, ids_BL, n_new, cache=None):
+    new_BL = ids_BL
+
+    # ids_BL is the whole text, prompt + output, so it grows by 1 each pass
+    # new_BL is what the model has not seen yet: the prompt first, then only the newest token
+    # without a cache the model remembers nothing, so it has to read the whole text again
     for n in range(n_new):
-        logits_BLV = model(ids_BL)
-        next_token_BV = logits_BLV[:, -1, :] # 
+        logits_BLV = model(new_BL, cache)
+        next_token_BV = logits_BLV[:, -1, :] #
         best_token = next_token_BV.argmax(dim=-1, keepdim=True)
+        # prompt + output
         ids_BL = torch.cat([ids_BL, best_token], dim=1)
+
+        if cache: 
+            new_BL = best_token
+        else:
+            new_BL = ids_BL
+
     return ids_BL
-
-if __name__ == "__main__":
-    from core.gpt2.load import load_model, load_tokenizer
-
-    model, tokenizer = load_model(), load_tokenizer()
-    ids_BL = torch.tensor([tokenizer.encode("The cat sat on the").ids])
-    out_BL = generate(model, ids_BL, n_new=20)
-    print(tokenizer.decode(out_BL[0].tolist()))
